@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.2
+- The app icon now has JTVx in it.
+
 ## 1.0.1
 - New JioTVx app icon; 1.0.0 still had the original one.
 - In-app updates: when a newer release is out, JioTVx offers to download and install it at launch. 1.0.0 can't do this, so install 1.0.1 by hand once.
