@@ -46,8 +46,17 @@ func Init() error {
 	}
 
 	// Read and decode existing configuration from the file.
-	_, err := toml.DecodeFile(filename, &KVS.config)
-	return err
+	if _, err := toml.DecodeFile(filename, &KVS.config); err != nil {
+		// A damaged file must not stop the server for good: set it aside, the user signs in again.
+		if err := os.Rename(filename, filename+".bad"); err != nil {
+			return err
+		}
+		KVS.config = Config{}
+	}
+	if KVS.config.Data == nil {
+		KVS.config.Data = make(map[string]string)
+	}
+	return nil
 }
 
 // Get retrieves the value for the specified key from the TOML store.
@@ -82,14 +91,23 @@ func Delete(key string) error {
 
 // saveConfig saves the current configuration to the TOML file.
 func saveConfig() error {
-	file, err := os.Create(KVS.filename)
+	// Write beside the file, then swap: losing power halfway must not lose the login.
+	tmp := KVS.filename + ".tmp"
+	file, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600)
 	if err != nil {
 		return err
 	}
-	defer file.Close()
-
-	encoder := toml.NewEncoder(file)
-	return encoder.Encode(KVS.config)
+	err = toml.NewEncoder(file).Encode(KVS.config)
+	if err == nil {
+		err = file.Sync()
+	}
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(tmp, KVS.filename)
 }
 
 // Errors

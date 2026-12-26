@@ -33,6 +33,11 @@ Grab the latest `JioTVx-TV.apk` from [Releases](../../releases/latest) and side-
 - Stream URLs sealed with AES-GCM, so links can't be forged or altered to steal your Jio login.
 - The local server answers only the app (a random per-launch key), not every app or page on the device.
 
+**Reliability**
+- In-app updates from this repo's releases.
+- Falls back to the next DNS server when one doesn't answer (the fork only ever asked the first).
+- The saved login survives power cuts, and a damaged file no longer stops the app from starting.
+
 **Packaging**
 - Own package `me.champdev.jtvx`, ~11 MB (arm64-v8a + armeabi-v7a), Gradle-less build, tag-triggered releases.
 

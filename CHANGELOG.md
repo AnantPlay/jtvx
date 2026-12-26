@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+- New JioTVx app icon; 1.0.0 still had the original one.
+- In-app updates: when a newer release is out, JioTVx offers to download and install it at launch. 1.0.0 can't do this, so install 1.0.1 by hand once.
+- DNS: when a server doesn't answer, the next one is used after 2 seconds. Before, only the first was ever asked.
+- The saved login survives a power cut while it is being written, and a damaged file no longer stops the app from starting.
+
 ## 1.0.0
 First JioTVx release — a reworked Android TV build of JioTV Go (via the jiotvz_exo fork).
 
@@ -26,7 +32,7 @@ First JioTVx release — a reworked Android TV build of JioTV Go (via the jiotvz
 ### Reliability & lifecycle
 - Audio stops when you leave the app or the TV sleeps, and resumes to the live edge on return.
 - Reopens your last channel on launch.
-- DNS fallbacks, startup no longer blocks on the GitHub update check, server output is drained so it can't freeze, and the token store is written atomically.
+- Startup no longer waits for the server's own update check, and server output is drained so it can't freeze.
 
 ### Packaging
 - Own package `me.champdev.jtvx`, minSdk 23, ~11 MB (arm64-v8a + armeabi-v7a).

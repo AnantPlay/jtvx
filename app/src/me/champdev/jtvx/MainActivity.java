@@ -1,13 +1,22 @@
 package me.champdev.jtvx;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInstaller;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.media.audiofx.LoudnessEnhancer;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -44,9 +53,11 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.File;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.CookieHandler;
 import java.net.CookiePolicy;
 import java.net.HttpCookie;
@@ -121,6 +132,128 @@ public class MainActivity extends Activity {
 
         initPlayer();
         new Thread(this::runServer, "server").start();
+        new Thread(this::checkUpdate, "update-check").start();
+    }
+
+    // ---- in-app updater: notice a newer GitHub release and install it
+
+    static final String REPO = "AnantPlay/jtvx";
+
+    void checkUpdate() {
+        try {
+            String cur = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            JSONObject rel = getJson("https://api.github.com/repos/" + REPO + "/releases/latest");
+            if (rel == null) return;
+            String tag = rel.optString("tag_name").replaceFirst("^v", "");
+            if (!isNewer(tag, cur)) return;
+            String url = null;
+            JSONArray assets = rel.optJSONArray("assets");
+            for (int i = 0; assets != null && i < assets.length(); i++) {
+                JSONObject a = assets.getJSONObject(i);
+                if (a.optString("name").equals("JioTVx-TV.apk")) { url = a.optString("browser_download_url"); break; }
+            }
+            if (url == null) return;
+            final String durl = url, dtag = tag;
+            main.post(() -> promptUpdate(dtag, durl));
+        } catch (Exception e) {
+            Log.w("JTVX", "update check failed", e);
+        }
+    }
+
+    JSONObject getJson(String spec) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(spec).openConnection();
+        c.setConnectTimeout(5000);
+        c.setReadTimeout(5000);
+        c.setRequestProperty("User-Agent", "JioTVx-Updater");
+        c.setRequestProperty("Accept", "application/vnd.github+json");
+        try {
+            if (c.getResponseCode() != 200) return null;
+            ByteArrayOutputStream all = new ByteArrayOutputStream();
+            byte[] b = new byte[8192];
+            int n;
+            try (InputStream in = c.getInputStream()) { while ((n = in.read(b)) > 0) all.write(b, 0, n); }
+            return new JSONObject(all.toString("UTF-8"));
+        } finally { c.disconnect(); }
+    }
+
+    // true when version a is higher than b (plain numeric x.y.z)
+    static boolean isNewer(String a, String b) {
+        String[] x = a.split("\\."), y = b.split("\\.");
+        for (int i = 0; i < Math.max(x.length, y.length); i++) {
+            int xi = i < x.length ? num(x[i]) : 0, yi = i < y.length ? num(y[i]) : 0;
+            if (xi != yi) return xi > yi;
+        }
+        return false;
+    }
+
+    static int num(String s) {
+        try { return Integer.parseInt(s.replaceAll("[^0-9]", "")); } catch (Exception e) { return 0; }
+    }
+
+    void promptUpdate(String tag, String url) {
+        if (destroyed) return;
+        new AlertDialog.Builder(this)
+            .setTitle("Update available")
+            .setMessage("JioTVx " + tag + " is available. Update now?")
+            .setPositiveButton("Update", (d, w) -> startInstall(url))
+            .setNegativeButton("Later", null)
+            .show();
+    }
+
+    void startInstall(String url) {
+        // From Android 8 the user must allow this app to install apps; send them to that screen once.
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            Toast.makeText(this, "Allow JioTVx to install apps, then press Update again", Toast.LENGTH_LONG).show();
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+            } catch (Exception ignored) { }
+            return;
+        }
+        Toast.makeText(this, "Downloading update\u2026", Toast.LENGTH_SHORT).show();
+        new Thread(() -> downloadAndInstall(url), "update-install").start();
+    }
+
+    /** The system answers an install request here: first with its confirm screen, which we have to open, then with the outcome. */
+    public static class InstallResult extends BroadcastReceiver {
+        @Override public void onReceive(Context c, Intent i) {
+            int status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
+                if (confirm != null) c.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } else if (status != PackageInstaller.STATUS_SUCCESS && status != PackageInstaller.STATUS_FAILURE_ABORTED) {
+                Log.w("JTVX", "install: " + status + " " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
+                Toast.makeText(c, "Update failed. Try again later.", Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
+    // Stream the APK straight into a PackageInstaller session (no file provider needed), then let the system confirm.
+    void downloadAndInstall(String url) {
+        PackageInstaller pi = getPackageManager().getPackageInstaller();
+        PackageInstaller.Session session = null;
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            c.setInstanceFollowRedirects(true);
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(30000);
+            c.setRequestProperty("User-Agent", "JioTVx-Updater");
+            PackageInstaller.SessionParams sp = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+            session = pi.openSession(pi.createSession(sp));
+            byte[] buf = new byte[65536];
+            int n;
+            try (InputStream in = c.getInputStream(); OutputStream out = session.openWrite("jtvx", 0, -1)) {
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                session.fsync(out);
+            }
+            // Mutable: the system adds the result and the confirm screen to this intent.
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+            session.commit(PendingIntent.getBroadcast(this, 0, new Intent(this, InstallResult.class), flags).getIntentSender());
+            session.close();
+        } catch (Exception e) {
+            Log.w("JTVX", "update install failed", e);
+            if (session != null) session.abandon();
+            main.post(() -> { if (!destroyed) Toast.makeText(this, "Update failed. Try again later.", Toast.LENGTH_SHORT).show(); });
+        }
     }
 
     void hideSplash() {
