@@ -1,0 +1,77 @@
+name: Release
+
+# Push a tag such as v1.0.0 and this builds the APK, signs it and publishes a release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: src/go.mod
+
+      - name: Android SDK
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-34" "build-tools;35.0.0" > /dev/null
+
+      # A release is never signed with a throw-away key: stop if the secrets are missing.
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ] || { echo "::error::KEYSTORE_B64 / KEYSTORE_PASS secrets are not set"; exit 1; }
+          mkdir -p keys
+          echo "$KEYSTORE_B64" | base64 -d > keys/jtvx-release.jks
+          printf %s "$KEYSTORE_PASS" > keys/jtvx-release.pass
+
+      # v1.2.3 -> versionName 1.2.3, versionCode 10203 (always rises with the tag)
+      - name: Version from the tag
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          IFS=. read -r MA MI PA <<< "$V"
+          PA="${PA%%[^0-9]*}"
+          echo "VERSION_NAME=$V" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$((MA * 10000 + MI * 100 + ${PA:-0}))" >> "$GITHUB_ENV"
+
+      # The version's section of CHANGELOG.md becomes the release notes.
+      - name: Release notes
+        run: |
+          awk -v v="$VERSION_NAME" '/^## /{p = ($2 == v); next} p' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "JioTVx $VERSION_NAME" > notes.md
+
+      - name: Build
+        env:
+          JTVX_KEYS: ${{ github.workspace }}/keys
+          ABIS: arm64-v8a armeabi-v7a
+        run: app/build.sh
+
+      # A fixed name too, so .../releases/latest/download/JioTVx-TV.apk is always the newest.
+      - name: Collect APKs
+        run: |
+          cp "app/JioTVx-v$VERSION_NAME.apk" JioTVx-TV.apk
+          cp "app/JioTVx-v$VERSION_NAME.apk" "JioTVx-TV-v$VERSION_NAME.apk"
+          sha256sum JioTVx-*.apk | tee SHA256SUMS.txt
+          "$ANDROID_HOME"/build-tools/35.0.0/apksigner verify --print-certs JioTVx-TV.apk | grep -E "Signer #1 certificate SHA-256"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" JioTVx-TV.apk "JioTVx-TV-v$VERSION_NAME.apk" SHA256SUMS.txt \
+            --title "JioTVx $VERSION_NAME" --notes-file notes.md

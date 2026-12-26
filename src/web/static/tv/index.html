@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>JioTVx</title>
+<link rel="stylesheet" href="/static/tv/tv.css?v=68" />
+</head>
+<body>
+
+<!-- Centre status (loading / no signal / asleep) -->
+<div id="status" class="hidden">
+  <div class="spin"></div>
+  <div id="status-title"></div>
+  <div id="status-sub"></div>
+</div>
+
+<!-- Number entry (top right) -->
+<div id="entry" class="hidden">
+  <div class="e-label" id="e-label">CHANNEL</div>
+  <div class="e-digits" id="e-digits"></div>
+  <div class="e-preview" id="e-preview"></div>
+</div>
+
+<!-- Channel banner (bottom) -->
+<div id="banner" class="hidden">
+  <div class="b-top">
+    <div class="b-clock" id="b-clock"></div>
+  </div>
+  <div class="b-row">
+    <div class="b-num" id="b-num">---</div>
+    <div class="b-logo"><img id="b-logo" alt="" /></div>
+    <div class="b-main">
+      <div class="b-title">
+        <span id="b-name"></span>
+        <span class="tag tag-hd hidden" id="b-hd">HD</span>
+        <span class="tag tag-live">LIVE</span>
+        <span class="tag tag-prem hidden" id="b-prem">PREMIUM</span>
+        <span class="tag tag-fav hidden" id="b-fav">★</span>
+        <span class="b-meta" id="b-meta"></span>
+      </div>
+      <div class="b-now"><span class="chip">NOW</span><span id="b-now-title"></span><span class="b-time" id="b-now-time"></span></div>
+      <div class="b-bar"><div id="b-bar-fill"></div></div>
+      <div class="b-next"><span class="chip chip-dim">NEXT</span><span id="b-next-title"></span><span class="b-time" id="b-next-time"></span></div>
+      <div class="b-desc" id="b-desc"></div>
+    </div>
+  </div>
+  <div id="b-acts"></div>
+  <div class="hints" id="b-hints"><span><b>▲▼</b> Change channel</span><span><b>◀▶</b> Move</span><span><b>OK</b> Select</span><span><b>Back</b> Close</span></div>
+</div>
+
+<!-- Channel list -->
+<aside id="list" class="panel hidden">
+  <div id="cats"></div>
+  <div class="p-main">
+    <div class="p-title"><b id="l-title"></b> <span id="l-count"></span></div>
+    <div id="rows"></div>
+    <div id="l-empty" class="hidden"></div>
+    <div id="l-detail">
+      <div class="d-name" id="d-name"></div>
+      <div class="d-line"><span class="chip">NOW</span><span id="d-now"></span></div>
+      <div class="b-bar"><div id="d-bar"></div></div>
+      <div class="d-line"><span class="chip chip-dim">NEXT</span><span id="d-next"></span></div>
+    </div>
+    <div class="hints small" id="l-hint"></div>
+  </div>
+</aside>
+
+<!-- On-screen number pad (for remotes without number keys) -->
+<div id="pad" class="modal hidden">
+  <div class="m-box pad-box">
+    <div class="m-title">Go to channel</div>
+    <div class="pad-display" id="pad-display"></div>
+    <div class="pad-preview" id="pad-preview"></div>
+    <div class="pad-grid" id="pad-grid"></div>
+    <div class="hints small"><span><b>←↑→↓</b> Move</span><span><b>OK</b> Press</span><span><b>Back</b> Close</span></div>
+  </div>
+</div>
+
+<!-- Settings -->
+<div id="settings" class="modal hidden">
+  <div class="m-box set-box">
+    <div class="m-title">Settings</div>
+    <div id="set-rows"></div>
+    <div class="hints small"><span><b>OK</b> Change</span><span><b>Back</b> Close</span></div>
+  </div>
+</div>
+
+
+<!-- Option picker (audio, language, settings values) -->
+<div id="pick" class="modal hidden">
+  <div class="m-box set-box">
+    <div class="m-title" id="pick-title"></div>
+    <div id="pick-rows"></div>
+    <div class="hints small"><span><b>OK</b> Choose</span><span><b>Back</b> Close</span></div>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<!-- Boot splash -->
+<div id="splash" class="hidden">
+  <div class="sp-logo">JioTV<span>x</span></div>
+  <div class="spin"></div>
+  <div id="sp-text">Starting up…</div>
+</div>
+
+
+<!-- Mass DTH-Style Mobile Number Login Overlay -->
+<div id="jtvz-login" class="jtvz-login hidden">
+  <div class="jtvz-login-card">
+    <div class="jtvz-brand">JioTV<span>x</span></div>
+    <div class="jtvz-sub" id="jl-sub">Sign in with your Jio Mobile Number</div>
+
+    <div id="jl-step-num">
+      <div class="jtvz-input-wrap">
+        <span class="jtvz-cc">+91</span>
+        <input id="jl-num" type="tel" maxlength="10" inputmode="numeric" placeholder="9876543210" autocomplete="off" />
+      </div>
+      <div class="jtvz-actions">
+        <button id="jl-send" class="jtvz-btn jtvz-btn-primary" data-jli="0">Send OTP</button>
+      </div>
+    </div>
+
+    <div id="jl-step-otp" class="hidden">
+      <div class="jtvz-input-wrap">
+        <input id="jl-otp" type="tel" maxlength="6" inputmode="numeric" placeholder="6-digit OTP" autocomplete="off" />
+      </div>
+      <div class="jtvz-actions">
+        <button id="jl-verify" class="jtvz-btn jtvz-btn-primary" data-jli="0">Verify &amp; Watch</button>
+        <button id="jl-change" class="jtvz-btn jtvz-btn-ghost" data-jli="1">Change Number</button>
+      </div>
+    </div>
+
+    <div id="jl-msg" class="jtvz-msg"></div>
+
+    <div class="jtvz-cancel-wrap">
+      <button id="jl-cancel" class="jtvz-btn jtvz-btn-cancel" data-jli="2">Cancel — Browse Channels</button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/tv/tv.js?v=68"></script>
+</body>
+</html>
