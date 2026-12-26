@@ -8,7 +8,7 @@ Built on [developernextdoor/jiotvz_exo](https://github.com/developernextdoor/jio
 
 ## Download
 
-Grab the latest `JioTVx-TV.apk` from [Releases](../../releases/latest) and side-load it (`adb install JioTVx-TV.apk`, or a TV file manager / Downloader). Android 6 (minSdk 23) or newer.
+Grab the latest `JioTVx-TV.apk` from [Releases](../../releases/latest) and side-load it (`adb install JioTVx-TV.apk`, or a TV file manager / Downloader). Android 6 (minSdk 23) or newer. On the TV, you can enter code **3595871** in the Downloader app.
 
 ## What's improved over the fork
 
