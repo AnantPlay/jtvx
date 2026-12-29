@@ -64,9 +64,9 @@ test('a TV never gets the phone screens', async () => {
 test('plays at start and lists every channel; tapping a row plays it', async () => {
   await load();
   expect(plays()).toEqual(['1']);
-  expect(names()).toEqual(['Aaj', 'BBC', 'Discovery']);
+  expect(names()).toEqual(['Aaj', 'Discovery', 'BBC']);        // Hindi, then English
   expect($('t-now').textContent).toBe('Show 1');
-  all('.t-open')[2].click();
+  all('.t-open')[1].click();
   await settle();
   expect(plays()).toEqual(['1', '3']);
   expect($('t-name').textContent).toBe('Discovery');
@@ -76,19 +76,42 @@ test('the dial previews while held and tunes only once, after letting go', async
   await load();
   await drag(1);
   await drag(2);
-  expect($('t-name').textContent).toBe('Discovery');
+  expect($('t-name').textContent).toBe('BBC');
   expect(plays()).toEqual(['1']);
   await drop();
-  expect(plays()).toEqual(['1', '3']);
+  expect(plays()).toEqual(['1', '2']);
 });
 
-test('the dial keeps to the category a channel was picked from', async () => {
+test('the dial runs through every category, or only the favourites when picked from there', async () => {
   await load();
+  const dial = () => all('.t-cell').map((c) => c.getAttribute('aria-label'));
   chip('News').click();
-  expect(all('.t-cell')).toHaveLength(3);          // looking around changes nothing yet
   all('.t-open')[1].click();
   await settle();
-  expect(all('.t-cell').map((c) => c.getAttribute('aria-label'))).toEqual(['Aaj', 'BBC']);
+  expect(dial()).toEqual(['Aaj', 'Discovery', 'BBC']);
+  all('.t-star')[0].click(); all('.t-star')[1].click();
+  chip('Favourites').click();
+  all('.t-open')[1].click();
+  await settle();
+  expect(dial()).toEqual(['Aaj', 'BBC']);
+});
+
+test('languages: tick two, and the others leave the list and the dial', async () => {
+  await load();
+  chip('All languages').click();
+  const row = (t) => all('#pick-rows .set-row').find((r) => r.textContent.includes(t));
+  row('English').click();
+  expect(S().mode).toBe('pick');
+  expect(names()).toHaveLength(3);          // applied once, when the picker closes
+  row('Done').click();
+  expect(names()).toEqual(['BBC']);
+  expect(all('.t-cell')).toHaveLength(1);
+  expect(localStorage.getItem('tv_lang_v1')).toBe('6');
+  chip('English').click();
+  row('Hindi').click();
+  $('pick').click();
+  expect(names()).toEqual(['BBC', 'Aaj', 'Discovery']);
+  expect(chip('English, Hindi')).toBeTruthy();
 });
 
 test('search by name or number; Back clears it before leaving', async () => {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+- Choose more than one language, such as Hindi and English. Channels in other languages are left out everywhere: list, channel up and down, and number entry.
+- Channels are sorted by language, then category; their numbers stay the same. Up and down stay in, say, Hindi kids until those run out, then go to the next Hindi category.
+
 ## 1.1.0
 - Phone layout: on a phone, JioTVx now has a touch screen of its own, in portrait and fullscreen. TVs keep the remote layout.
 - Channel dial: drag the channel logos under the needle and let go to watch.

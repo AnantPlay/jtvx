@@ -8,7 +8,7 @@ Rejected: a separate mobile page (duplicates that logic) and native Android scre
 **Portrait:** video on top, then the deck (channel, programme, favourite, audio, fullscreen, dial), then search, categories and the channel list.
 **Landscape:** fullscreen video. A tap shows the same deck over the video.
 
-**The dial:** a strip of channel logos under a fixed needle. Drag it and it ticks through the channels of the list you picked from; let go and it plays.
+**The dial:** a strip of channel logos under a fixed needle. Drag it and it ticks through the channels in list order (or only the favourites, if picked from there); let go and it plays.
 The deck takes its colour from the channel's logo.
 
 **Compact info bars:** the phone deck is two lines plus the dial. The TV bar has now and next on one line, buttons and guide on another.

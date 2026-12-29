@@ -43,6 +43,8 @@
     13: 'Music', 15: 'Devotional', 16: 'Business', 17: 'Educational', 18: 'Shopping', 19: 'JioDarshan' };
   var LANG = { 1: 'Hindi', 2: 'Marathi', 3: 'Punjabi', 4: 'Urdu', 5: 'Bengali', 6: 'English', 7: 'Malayalam', 8: 'Tamil',
     9: 'Gujarati', 10: 'Odia', 11: 'Telugu', 12: 'Bhojpuri', 13: 'Kannada', 14: 'Assamese', 15: 'Nepali', 16: 'French', 18: 'Other' };
+  // Order of the categories, in the list and for channel up and down.
+  var CAT_ORDER = [5, 6, 7, 8, 13, 12, 16, 10, 9, 17, 15, 19, 18];
   var CODE = { 1: 'hi', 2: 'mr', 3: 'pa', 4: 'ur', 5: 'bn', 6: 'en', 7: 'ml', 8: 'ta', 9: 'gu', 10: 'or', 11: 'te', 12: 'bho', 13: 'kn', 14: 'as', 15: 'ne', 16: 'fr' };
 
   /* ------------------------------------------------------------- scaling */
@@ -70,7 +72,8 @@
     lastZap: 0, lastBackAt: 0,
     histPushed: false, ignorePop: 0,
     mode: 'watch',        // watch | bar | list | pad | settings | pick | login
-    activeTab: 'all', lang: lsGet(K.lang, ''), exoTracks: [], audioFixed: false
+    activeTab: 'all', langs: lsGet(K.lang, '').split(',').filter(Boolean),   // languages to show, first one first; none means all
+    raw: [], overrides: {}, exoTracks: [], audioFixed: false
   };
 
   /* ---------------------------------------------------------- channel map */
@@ -105,6 +108,27 @@
     }
   }
 
+
+  // Only the chosen languages, one language after the other, and inside a language one category after the other.
+  // Channel up and down follow this order, so they stay in a category until it runs out. Numbers never change.
+  function arrange(chans) {
+    var langs = S.langs.filter(function (k) { return chans.some(function (c) { return String(c.lang) === k; }); });
+    var order = langs, count = {};
+    if (langs.length) chans = chans.filter(function (c) { return langs.indexOf(String(c.lang)) >= 0; });
+    else {                                   // all languages: the biggest first
+      chans.forEach(function (c) { count[c.lang] = (count[c.lang] || 0) + 1; });
+      order = Object.keys(count).sort(function (a, b) { return (LANG[b] ? count[b] : 0) - (LANG[a] ? count[a] : 0); });
+    }
+    function cat(c) { var i = CAT_ORDER.indexOf(Number(c.cat)); return i < 0 ? 99 : i; }
+    function lang(c) { return order.indexOf(String(c.lang)); }
+    return chans.sort(function (a, b) { return lang(a) - lang(b) || cat(a) - cat(b) || a.num - b.num; });
+  }
+  function setMap(raw, overrides) {
+    S.raw = raw; S.overrides = overrides;
+    S.map = buildMap(raw, overrides);
+    if (S.cur) S.cur = S.map.byId[S.cur.id] || S.cur;      // the same channel in the new list
+    if (S.prev) S.prev = S.map.byId[S.prev.id] || S.prev;
+  }
 
   function buildMap(raw, overrides) {
     overrides = overrides || {};
@@ -142,7 +166,7 @@
         cat: u.channelCategoryId, lang: u.channelLanguageId
       });
     }
-    list.sort(function (a, b) { return a.num - b.num; });
+    list = arrange(list);
     var byNum = {}, byId = {}, idx = {}, numStrs = [];
     for (i = 0; i < list.length; i++) {
       byNum[list[i].num] = list[i]; byId[list[i].id] = list[i]; idx[list[i].id] = i; numStrs.push(String(list[i].num));
@@ -377,8 +401,7 @@
     var list = S.map.list;
     var _useFav = (S.activeTab === 'fav') || (lsGet('tv_boot_fav_v1', 'off') === 'on' && (!S.cur || !!S.favs[S.cur.id]));
     if (_useFav) {
-      var _fl = S.map.list.filter(function (c) { return !!S.favs[c.id]; })
-        .sort(function (a, b) { return (parseInt(a.num, 10) || 99999) - (parseInt(b.num, 10) || 99999); });
+      var _fl = S.map.list.filter(function (c) { return !!S.favs[c.id]; });
       if (_fl.length > 0) list = _fl;
     }
     var i = -1;
@@ -439,13 +462,12 @@
 
   /* ------------------------------------------------------------ list panel */
   var L = { zone: 'rows', ci: 0, ri: 0, tab: 'all', items: [], cats: [], pool: [], vis: 8, rowH: 0 };
-  function inLang(c) { return !S.lang || String(c.lang) === S.lang; }
   function favList() { return S.map.list.filter(function (c) { return !!S.favs[c.id]; }); }
   function buildCats() {
     var n = {}, all = 0;
-    S.map.list.forEach(function (c) { if (!inLang(c)) return; all++; if (CAT[c.cat]) n[c.cat] = (n[c.cat] || 0) + 1; });
-    L.cats = [{ t: 'Language: ' + (LANG[S.lang] || 'All'), run: pickLang }, { k: 'fav', t: '★ Favourites', n: favList().length }, { k: 'all', t: 'All channels', n: all }];
-    Object.keys(n).sort(function (a, b) { return n[b] - n[a]; }).forEach(function (k) { L.cats.push({ k: 'c' + k, t: CAT[k], n: n[k] }); });
+    S.map.list.forEach(function (c) { all++; if (CAT[c.cat]) n[c.cat] = (n[c.cat] || 0) + 1; });
+    L.cats = [{ t: langLabel(), run: pickLang }, { k: 'fav', t: '★ Favourites', n: favList().length }, { k: 'all', t: 'All channels', n: all }];
+    CAT_ORDER.filter(function (k) { return n[k]; }).forEach(function (k) { L.cats.push({ k: 'c' + k, t: CAT[k], n: n[k] }); });
     if (S.loggedIn === false) L.cats.push({ t: 'Sign in', run: signIn });
     L.cats.push({ t: 'Settings', run: openSettings });
     var box = $('cats');
@@ -460,7 +482,7 @@
   function catIndex(k) { for (var i = 0; i < L.cats.length; i++) if (L.cats[i].k === k) return i; return 2; }
   function filterItems() {
     var k = L.tab;
-    L.items = k === 'fav' ? favList() : S.map.list.filter(function (c) { return inLang(c) && (k === 'all' || 'c' + c.cat === k); });
+    L.items = k === 'fav' ? favList() : S.map.list.filter(function (c) { return k === 'all' || 'c' + c.cat === k; });
   }
   function scrollTo(box, item) {
     if (item.offsetTop < box.scrollTop) box.scrollTop = item.offsetTop;
@@ -572,19 +594,36 @@
     measureRows();
     paintList();
   }
+  function langLabel() {
+    var n = S.langs.length;
+    return n > 2 ? n + ' languages' : n === 2 ? LANG[S.langs[0]] + ', ' + LANG[S.langs[1]] : 'Language: ' + (n ? LANG[S.langs[0]] : 'All');
+  }
   function pickLang() {
-    var have = {};
-    S.map.list.forEach(function (c) { if (LANG[c.lang]) have[c.lang] = (have[c.lang] || 0) + 1; });
-    var opts = Object.keys(have).sort(function (a, b) { return have[b] - have[a]; }).map(function (k) { return { t: LANG[k], v: k, on: S.lang === k }; });
-    opts.unshift({ t: 'All languages', v: '', on: !S.lang });
-    openPick('Show channels in', opts, function (o) {
-      S.lang = o.v; lsSet(K.lang, o.v);
-      if (L.tab === 'fav') L.tab = 'all';
-      buildCats();
-      if (L.cats[catIndex(L.tab)].k !== L.tab) L.tab = 'all';
-      L.ci = catIndex(L.tab); L.ri = 0;
-      filterItems(); paintList();
+    var have = {}, picked = S.langs.slice();
+    S.raw.forEach(function (c) { var k = c.channelLanguageId; if (LANG[k]) have[k] = (have[k] || 0) + 1; });
+    var opts = Object.keys(have).sort(function (a, b) { return have[b] - have[a]; }).map(function (k) { return { t: LANG[k] + ' (' + have[k] + ')', v: k }; });
+    opts.unshift({ t: 'Done', done: true }, { t: 'All languages', v: '' });
+    function tick() { opts.forEach(function (o) { o.on = !o.done && (o.v ? picked.indexOf(o.v) >= 0 : !picked.length); }); }
+    tick();
+    openPick('Languages, in the order you tick them', opts, function () {
+      if (picked.join() !== S.langs.join()) useLangs(picked);
+    }, function (o) {
+      var i = picked.indexOf(o.v);
+      if (!o.v) picked = []; else if (i >= 0) picked.splice(i, 1); else picked.push(o.v);
+      tick();
     });
+  }
+  function useLangs(langs) {
+    S.langs = langs; lsSet(K.lang, langs.join());
+    setMap(S.raw, S.overrides);
+    if (S.mode === 'settings') { ST.items = settingsItems(); settingsRender(); }
+    if (PHONE) { window.JioTVTouch.sync(); return; }
+    if (S.mode !== 'list') return;
+    if (L.tab === 'fav') L.tab = 'all';
+    buildCats();
+    if (L.cats[catIndex(L.tab)].k !== L.tab) L.tab = 'all';
+    L.ci = L.zone === 'cats' ? 0 : catIndex(L.tab); L.ri = 0;
+    filterItems(); paintList();
   }
   function listKey(key) {
     var n = L.items.length, dir = key === 'ArrowUp' ? -1 : 1, cat = L.cats[L.ci];
@@ -655,7 +694,9 @@
 
   /* ------------------------------------------------------- option picker */
   var PK = { items: [], fi: 0, back: 'watch', run: null };
-  function openPick(title, items, run) {
+  // With multi, OK ticks and unticks, and run comes once, when the picker closes.
+  function openPick(title, items, run, multi) {
+    PK.multi = multi;
     PK.back = S.mode === 'bar' ? 'watch' : S.mode; PK.items = items; PK.run = run; PK.fi = 0;
     items.forEach(function (o, i) { if (o.on) PK.fi = i; });
     if (PK.back === 'watch') { hidePanels(); hideBanner(); }
@@ -678,11 +719,12 @@
   function closePick() {
     $('pick').classList.add('hidden');
     if (PK.back === 'watch') closeAll(); else S.mode = PK.back;
+    if (PK.multi) PK.run();
   }
   function pickKey(key) {
     var n = PK.items.length, o = PK.items[PK.fi];
     if (key === 'ArrowUp' || key === 'ArrowDown') { PK.fi = (PK.fi + (key === 'ArrowUp' ? n - 1 : 1)) % n; paintPick(); return true; }
-    if (key === 'Enter') { if (o.off) return true; closePick(); PK.run(o); return true; }
+    if (key === 'Enter') { if (o.off) return true; if (PK.multi && !o.done) { PK.multi(o); paintPick(); return true; } closePick(); if (!PK.multi) PK.run(o); return true; }
     return true;
   }
 
@@ -759,6 +801,7 @@
       { label: 'Volume boost', vals: ['off', 'on'], names: { off: 'Off', on: 'On' }, get: function () { return lsGet('tv_vol_stab_v1', 'off'); }, set: function (v) { lsSet('tv_vol_stab_v1', v); window.JioTVzExo.setVolumeStabilizer(v === 'on'); } },
       { label: 'Sleep timer', vals: [0, 30, 60, 90, 120], names: { 0: 'Off', 30: '30 min', 60: '60 min', 90: '90 min', 120: '2 hours' }, get: function () { return S.sleepMin; },
         set: function (v) { setSleep(v); } },
+      { label: 'Channel languages', action: true, val: langLabel().replace('Language: ', ''), show: true, run: pickLang },
       { label: 'Refresh channel list', action: true, val: 'OK', run: function () { lsDel(K.cache); location.reload(); } },
       S.loggedIn === false ? { label: 'Sign in', action: true, val: 'OK', run: signIn }
         : { label: 'Sign out', action: true, val: 'OK', run: function () { openPick('Sign out of Jio?', [{ t: 'Cancel' }, { t: 'Sign out', out: true }], function (o) { if (o.out) signOut(); }); } }
@@ -779,7 +822,7 @@
     ST.items.forEach(function (it, i) {
       var r = el('div', 'set-row' + (it.action ? ' action' : '') + (i === ST.fi ? ' focus' : ''));
       r.appendChild(el('span', '', it.label));
-      r.appendChild(el('span', 's-val', it.action ? (PHONE ? '' : it.val) : (it.names[it.get()] || String(it.get()))));
+      r.appendChild(el('span', 's-val', it.action ? (PHONE && !it.show ? '' : it.val) : (it.names[it.get()] || String(it.get()))));
       box.appendChild(r);
     });
   }
@@ -982,7 +1025,7 @@
   }
 
   function startWith(raw, overrides) {
-    S.map = buildMap(raw, overrides);
+    setMap(raw, overrides);
     var lastId = lsGet(K.last, null), prevId = lsGet(K.prev, null);
     S.prev = prevId ? S.map.byId[prevId] || null : null;
     var first = (lastId && S.map.byId[lastId]) || S.map.list[0];
@@ -993,7 +1036,7 @@
     if (q && S.map.byId[decodeURIComponent(q)]) first = S.map.byId[decodeURIComponent(q)];
     window.JioTVzExo.setVolumeStabilizer(lsGet('tv_vol_stab_v1', 'off') === 'on'); applyAspect();
     if (!q && lsGet('tv_boot_fav_v1', 'off') === 'on') {
-      var _favs = S.map.list.filter(function (c) { return !!S.favs[c.id]; }).sort(function (a, b) { return (parseInt(a.num, 10) || 99999) - (parseInt(b.num, 10) || 99999); });
+      var _favs = S.map.list.filter(function (c) { return !!S.favs[c.id]; });
       if (_favs.length) { first = _favs[0]; try { L.tab = 'fav'; S.activeTab = 'fav'; } catch (e) {} }
     }
     tune(first, { instant: true });
@@ -1122,7 +1165,7 @@
       loadOverrides().then(function (overrides) {
         fetchChannels().catch(function () { return cached; }).then(function (raw) {
           if (Array.isArray(raw) && raw.length) {
-            S.map = buildMap(raw, overrides);
+            setMap(raw, overrides);
             S.mode = 'watch';
             openList();
             setStatus('err', 'Login to play', PHONE ? 'Tap here to sign in' : 'Press OK, then Sign in'); toast('Browse mode — Login to play', 2800);

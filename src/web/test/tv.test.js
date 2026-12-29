@@ -97,9 +97,42 @@ test('language filter narrows every category and is remembered', async () => {
   keys('Enter', 'ArrowLeft', 'ArrowUp', 'ArrowUp', 'Enter');
   expect(TV.S.mode).toBe('pick');
   keys('ArrowDown', 'Enter');
+  expect(TV.S.mode).toBe('pick');                       // stays open to tick more
+  keys('Back');
   expect(TV.S.mode).toBe('list');
   expect([...document.querySelectorAll('.cat')].map((c) => c.textContent)).toContain('All channels2');
   expect(localStorage.getItem('tv_lang_v1')).toBe('1');
+});
+
+const ch = (id, cat, lang) => ({ channel_id: id, channel_name: id, channelCategoryId: cat, channelLanguageId: lang });
+const MIXED = [ch('en-kids', 7, 6), ch('ta-kids', 7, 8), ch('hi-news', 12, 1), ch('hi-kids1', 7, 1), ch('en-news', 12, 6), ch('hi-movie', 6, 1), ch('hi-kids2', 7, 1)];
+
+test('Hindi and English only: others are gone, sorted by language, then category, numbers unchanged', async () => {
+  localStorage.setItem('tv_lang_v1', '1,6');
+  await load();
+  const m = TV.buildMap(MIXED, {});
+  expect(m.list.map((c) => c.numStr + ' ' + c.name)).toEqual(
+    ['006 hi-movie', '004 hi-kids1', '007 hi-kids2', '003 hi-news', '001 en-kids', '005 en-news']);
+  expect(m.byId['ta-kids']).toBeUndefined();
+});
+
+test('channel up stays in Hindi kids until they run out, then goes to the next Hindi category', async () => {
+  localStorage.setItem('tv_lang_v1', '1,6');
+  await load();
+  TV.S.map = TV.buildMap(MIXED, {});
+  TV.tune(TV.S.map.byId['hi-kids1'], { instant: true });
+  const seen = [];
+  for (let i = 0; i < 3; i++) { await settle(); keys('ChannelUp'); seen.push(TV.S.cur.name); }
+  expect(seen).toEqual(['hi-kids2', 'hi-news', 'en-kids']);
+  await settle();
+  keys('ChannelDown');
+  expect(TV.S.cur.name).toBe('hi-news');
+});
+
+test('a language nobody broadcasts any more does not leave an empty list', async () => {
+  localStorage.setItem('tv_lang_v1', '16');
+  await load();
+  expect(TV.S.map.list).toHaveLength(3);
 });
 
 test('Back closes one level at a time', async () => {

@@ -13,7 +13,8 @@ Grab the latest `JioTVx-TV.apk` from [Releases](../../releases/latest) and side-
 ## What's improved over the fork
 
 **Interface**
-- Category browser with live counts, language filter, and a favourites list.
+- Category browser with live counts, a favourites list, and a filter for one or more languages.
+- Channels sorted by language, then category; channel up and down follow that order.
 - Star button per channel and an on-screen audio picker.
 - Menu bar on every channel visit (Channels, Favourite, Audio, Go to number, Settings) with a ▲▼ / ◀▶ / OK guide.
 - Adaptive logo tiles — a dark tile behind white logos, a light one behind dark logos, so no logo disappears.

@@ -87,7 +87,7 @@ import java.util.Map;
 public class MainActivity extends Activity {
     static final int PORT = 45301;   // JioTVz uses 45299: both apps can be installed and running
     static final String BASE = "http://127.0.0.1:" + PORT;
-    static final String HOME = BASE + "/static/tv/index.html?v=69";
+    static final String HOME = BASE + "/static/tv/index.html?v=70";
 
     final Handler main = new Handler(Looper.getMainLooper());
     FrameLayout root;

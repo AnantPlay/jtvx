@@ -6,7 +6,7 @@
   if (!C) return;                       // a TV
   var app = window.JioTVzExo, TV = window.JioTVTV, S = C.S, L = C.L, d = document;
   var ROW = 64, STEP = 72;              // px, same as in touch.css
-  var T = { map: null, items: [], rows: [], q: '', from: null, land: false, ctlTimer: 0, idle: 0 };
+  var T = { map: null, items: [], rows: [], q: '', land: false, ctlTimer: 0, idle: 0 };
   function $(id) { return d.getElementById(id); }
   function el(tag, cls, text) { var n = d.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
   function logo(c) {
@@ -23,8 +23,7 @@
   // The channel changed, or a new channel list arrived.
   function sync() {
     if (S.map && T.map !== S.map) {
-      T.map = S.map; T.from = null; D.items = [];
-      if (S.cur) S.cur = S.map.byId[S.cur.id] || S.cur;      // the same channel in the new list
+      T.map = S.map; D.items = [];
       C.buildCats(); C.filterItems();
       if (!L.items.length) { L.tab = 'all'; C.filterItems(); }
       list();
@@ -110,7 +109,7 @@
   function clearSearch() { T.q = ''; $('t-q').value = ''; $('t-q').blur(); }
   function play(c) {
     $('t-q').blur();
-    T.from = L.items; S.activeTab = L.tab;
+    S.activeTab = L.tab;
     C.tune(c, { instant: true });
   }
   function fav(c) {
@@ -170,10 +169,10 @@
   /* ---------- dial: drag the channels under the needle, let go to watch */
   var D = { items: [], cells: [], i: -1, down: false, user: false, timer: 0 }, dial = $('t-dial');
   function dialShow() {
-    var from = T.from || (D.items.length ? D.items : L.items);
-    if (S.cur && from.indexOf(S.cur) < 0) from = S.map.list;
-    T.from = null;
-    if (from !== D.items) {
+    // Every channel in list order, so a category runs into the next one. Picked from Favourites: only those.
+    var from = S.map.list;
+    if (S.activeTab === 'fav') { from = from.filter(function (c) { return S.favs[c.id]; }); if (from.indexOf(S.cur) < 0) from = S.map.list; }
+    if (from.length !== D.items.length || from.some(function (c, i) { return c !== D.items[i]; })) {
       D.items = from; D.i = -1;
       dial.innerHTML = '';
       D.cells = from.map(function (c) {
