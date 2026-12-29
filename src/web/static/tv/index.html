@@ -2,11 +2,40 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>JioTVx</title>
-<link rel="stylesheet" href="/static/tv/tv.css?v=68" />
+<link rel="stylesheet" href="/static/tv/tv.css?v=69" />
+<link rel="stylesheet" href="/static/tv/touch.css?v=69" />
 </head>
 <body>
+
+<!-- Phone screens (touch.js); stays hidden on a TV -->
+<div id="touch" class="hidden">
+  <div id="t-video">
+    <button id="t-pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path class="i-pause" d="M7 5h3.5v14H7zM13.500 5H17v14h-3.500z"/><path class="i-play" d="M8 4.500v15l12-7.500z"/></svg></button>
+  </div>
+  <div id="t-body">
+    <section id="t-deck">
+      <div class="t-head">
+        <div class="t-what"><div id="t-name"></div><div class="t-line"><span id="t-now"></span><span id="t-next"></span></div></div>
+        <button id="t-fav" class="t-ic" aria-label="Favourite"><svg viewBox="0 0 24 24"><path d="M12 3.500l2.600 5.500 6 .8-4.400 4.200 1.100 6L12 17.100 6.700 20l1.100-6L3.400 9.800l6-.8z"/></svg></button>
+        <button id="t-audio" class="t-ic" aria-label="Audio language"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 010 6M18 6.500a7.800 7.800 0 010 11"/></svg></button>
+        <button id="t-full" class="t-ic" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path class="i-in" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="i-out" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
+      </div>
+      <div id="t-bar"><i></i></div>
+      <div id="t-dial-box"><div id="t-dial"></div></div>
+    </section>
+    <div id="t-tools">
+      <div class="t-find">
+        <input id="t-q" type="text" enterkeyhint="search" placeholder="Channel name or number" aria-label="Search channels" autocomplete="off" />
+        <button id="t-set" class="t-ic" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/></svg></button>
+      </div>
+      <div id="t-chips"></div>
+    </div>
+    <div id="t-empty" class="hidden"><p></p><button>Sign in</button></div>
+    <div id="t-rows"></div>
+  </div>
+</div>
 
 <!-- Centre status (loading / no signal / asleep) -->
 <div id="status" class="hidden">
@@ -24,29 +53,33 @@
 
 <!-- Channel banner (bottom) -->
 <div id="banner" class="hidden">
-  <div class="b-top">
-    <div class="b-clock" id="b-clock"></div>
-  </div>
   <div class="b-row">
     <div class="b-num" id="b-num">---</div>
     <div class="b-logo"><img id="b-logo" alt="" /></div>
     <div class="b-main">
-      <div class="b-title">
-        <span id="b-name"></span>
-        <span class="tag tag-hd hidden" id="b-hd">HD</span>
-        <span class="tag tag-live">LIVE</span>
-        <span class="tag tag-prem hidden" id="b-prem">PREMIUM</span>
-        <span class="tag tag-fav hidden" id="b-fav">★</span>
-        <span class="b-meta" id="b-meta"></span>
+      <div class="b-line">
+        <div class="b-title">
+          <span id="b-name"></span>
+          <span class="tag tag-hd hidden" id="b-hd">HD</span>
+          <span class="tag tag-live">LIVE</span>
+          <span class="tag tag-prem hidden" id="b-prem">PREMIUM</span>
+          <span class="tag tag-fav hidden" id="b-fav">★</span>
+          <span class="b-meta" id="b-meta"></span>
+        </div>
+        <div class="b-clock" id="b-clock"></div>
       </div>
-      <div class="b-now"><span class="chip">NOW</span><span id="b-now-title"></span><span class="b-time" id="b-now-time"></span></div>
-      <div class="b-bar"><div id="b-bar-fill"></div></div>
-      <div class="b-next"><span class="chip chip-dim">NEXT</span><span id="b-next-title"></span><span class="b-time" id="b-next-time"></span></div>
-      <div class="b-desc" id="b-desc"></div>
+      <div class="b-line">
+        <div class="b-now"><span id="b-now-title"></span><span class="b-time" id="b-now-time"></span></div>
+        <div class="b-next"><span class="b-time" id="b-next-time"></span><span id="b-next-title"></span></div>
+      </div>
     </div>
   </div>
-  <div id="b-acts"></div>
-  <div class="hints" id="b-hints"><span><b>▲▼</b> Change channel</span><span><b>◀▶</b> Move</span><span><b>OK</b> Select</span><span><b>Back</b> Close</span></div>
+  <div class="b-bar"><div id="b-bar-fill"></div></div>
+  <div class="b-desc" id="b-desc"></div>
+  <div class="b-foot">
+    <div id="b-acts"></div>
+    <div class="hints" id="b-hints"><span><b>▲▼</b> Channel</span><span><b>◀▶</b> Move</span><span><b>Back</b> Close</span></div>
+  </div>
 </div>
 
 <!-- Channel list -->
@@ -124,7 +157,7 @@
 
     <div id="jl-step-otp" class="hidden">
       <div class="jtvz-input-wrap">
-        <input id="jl-otp" type="tel" maxlength="6" inputmode="numeric" placeholder="6-digit OTP" autocomplete="off" />
+        <input id="jl-otp" type="tel" maxlength="6" inputmode="numeric" placeholder="6-digit OTP" autocomplete="one-time-code" />
       </div>
       <div class="jtvz-actions">
         <button id="jl-verify" class="jtvz-btn jtvz-btn-primary" data-jli="0">Verify &amp; Watch</button>
@@ -140,6 +173,7 @@
   </div>
 </div>
 
-<script src="/static/tv/tv.js?v=68"></script>
+<script src="/static/tv/tv.js?v=69"></script>
+<script src="/static/tv/touch.js?v=69"></script>
 </body>
 </html>

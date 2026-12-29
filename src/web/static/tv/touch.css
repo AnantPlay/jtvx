@@ -1,0 +1,109 @@
+/* Phone screens. Everything is under .phone, so a TV never sees it. 1rem is 10px here (see fit() in tv.js).
+   Orange means one thing: what is playing now (needle, progress, current row). */
+.phone{--ground:#0b1224;--soft:rgba(255,255,255,.74);--num:"sans-serif-condensed","Roboto Condensed",sans-serif;--vid:56.25vw}
+.phone #banner,.phone #list,.phone #pad,.phone #entry,.phone .hints{display:none!important}
+.t-ic,.t-chip,.t-cell,.t-open,.t-star,#t-pause,#t-empty button,.t-retry button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;text-align:inherit;touch-action:manipulation}
+.phone button:focus{outline:none}
+.phone button:focus-visible,.phone #t-q:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+
+#t-video{position:fixed;top:0;left:0;right:0;height:var(--vid);touch-action:none;display:flex;align-items:center;justify-content:center}
+.phone #t-pause{width:64px;height:64px;border-radius:50%;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center}
+.ctl #t-pause,.paused #t-pause{display:flex}
+.land #t-pause{margin-bottom:28vh}
+#t-pause svg{width:34px;height:34px;fill:#fff}
+.i-play,.paused .i-pause,.i-out,.land .i-in{display:none}
+.paused .i-play,.land .i-out{display:inline}
+.phone #status{top:calc(var(--vid) / 2);padding-left:16px;padding-right:16px;z-index:1}
+.phone #status.err{padding:2rem 16px}
+.phone #status-title{font-size:18px;margin-top:10px}
+.phone #status-sub{font-size:14px;color:var(--soft)}
+
+#t-body{position:fixed;top:var(--vid);left:0;right:0;bottom:0;overflow-x:hidden;overflow-y:auto;background:var(--ground);overscroll-behavior:contain}
+
+/* deck */
+#t-deck{--h:222;--s:38%;background:hsl(var(--h),var(--s),20%);transition:background-color .4s;overflow:hidden}
+.t-head{display:flex;align-items:center;padding:4px 4px 4px 16px}
+.t-what{flex:1;min-width:0}
+#t-name,.t-line span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#t-name{font-size:17px;line-height:22px;font-weight:700}
+.t-line{display:flex;height:19px;font-size:14px;line-height:19px}
+#t-now{flex:0 1 auto}
+#t-next{flex:1 1 0;min-width:40%;margin-left:10px;color:var(--soft)}
+#t-next:empty{min-width:0}
+.t-ic{flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center}
+.phone .t-ic{display:flex}
+.t-ic svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#t-fav.on svg{fill:var(--acc2);stroke:var(--acc2)}
+#t-bar{height:2px;background:rgba(255,255,255,.2)}
+#t-bar i{display:block;height:100%;width:0;background:var(--acc)}
+
+/* dial */
+#t-dial-box{position:relative;height:64px;background:rgba(0,0,0,.24)}
+#t-dial-box::after{content:"";position:absolute;left:50%;bottom:0;width:4px;height:18px;margin-left:-2px;border-radius:2px 2px 0 0;background:var(--acc);pointer-events:none}
+#t-dial{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;padding:0 calc(50% - 36px);scroll-snap-type:x mandatory;overscroll-behavior-x:contain;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
+#t-dial::-webkit-scrollbar,#t-chips::-webkit-scrollbar,#t-body::-webkit-scrollbar{display:none}
+.phone .t-cell{flex:none;width:72px;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;padding-top:6px;
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.34) 0,rgba(255,255,255,.34) 1px,transparent 1px,transparent 9px) 0 100%/100% 5px no-repeat}
+.t-cell b{font:700 13px/16px var(--num);margin-top:3px;color:var(--soft);font-variant-numeric:tabular-nums}
+.phone .t-logo{display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden;width:46px;height:34px;border-radius:7px;background:#e6ebf4;box-shadow:none}
+.phone .t-logo.logo-dark{background:#0f1726;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+.t-logo img{max-width:84%;max-height:84%}
+.t-cell .t-logo{opacity:.62;transition:transform .12s,opacity .12s}
+.t-cell.on .t-logo{opacity:1;transform:scale(1.1)}
+.t-cell.on b{visibility:hidden}
+
+/* search and categories */
+#t-tools{position:sticky;top:0;z-index:2;background:var(--ground);padding-top:10px}
+.t-find{display:flex;align-items:center;padding:0 4px 0 16px}
+#t-q{flex:1;min-width:0;height:44px;border:0;border-radius:10px;padding:0 14px;background:rgba(255,255,255,.1);color:#fff;font:400 16px Roboto,sans-serif;-webkit-user-select:text;user-select:text}
+#t-q::placeholder{color:#a5b2cf}
+#t-chips{display:flex;overflow-x:auto;padding:8px 16px 10px}
+.phone .t-chip{flex:none;height:36px;padding:0 13px;margin-right:6px;border-radius:18px;font-size:14px;font-weight:500;color:#cbd5ec;white-space:nowrap}
+.phone .t-chip.on{background:#eef3ff;color:#0b1224}
+.phone .t-chip.lang{background:rgba(255,255,255,.1)}
+.t-chip.lang::after{content:"";display:inline-block;margin:0 0 2px 8px;border:4px solid transparent;border-top-color:currentColor;border-bottom:0}
+
+/* list */
+#t-rows{padding-bottom:24px}
+.t-row{height:64px;display:flex;align-items:center;contain:strict;content-visibility:auto;contain-intrinsic-size:auto 64px}
+.phone .t-open{flex:1;min-width:0;height:64px;display:flex;align-items:center;padding-left:16px}
+.phone .t-open:active{background:rgba(255,255,255,.07)}
+.t-main{flex:1;min-width:0;margin-left:14px;display:block;position:relative;height:46px}
+.t-main span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t-title{font-size:16px;line-height:22px;font-weight:500}
+.t-prog{font-size:13px;line-height:18px;color:#a5b2cf}
+.t-main i{position:absolute;left:0;bottom:0;height:2px;width:0;border-radius:1px;background:rgba(255,255,255,.34)}
+.t-row.cur .t-title{color:var(--acc);font-weight:700}
+.t-row.cur .t-main i{background:var(--acc)}
+.phone .t-star{flex:none;width:56px;height:64px;font-size:22px;text-align:center;color:rgba(255,255,255,.5)}
+.phone .t-star.on{color:var(--acc2)}
+#t-empty{padding:36px 32px;text-align:center;font-size:15px;line-height:1.5;color:#cbd5ec}
+#t-empty p{margin:0 0 18px}
+.phone #t-empty button,.phone .t-retry button{height:46px;padding:0 22px;border-radius:10px;font-size:16px;font-weight:700;background:#eef3ff;color:#0b1224}
+
+/* fullscreen: the same deck, over the video */
+.phone.land{--vid:100vh}
+.land #t-body{top:0;overflow:hidden;background:none;pointer-events:none}
+.land #t-tools,.land #t-rows,.land #t-empty{visibility:hidden}
+.land #t-deck{position:fixed;left:0;right:0;bottom:0;visibility:hidden;background:hsla(var(--h),var(--s),12%,.92)}
+.land .ctl #t-deck{visibility:visible;pointer-events:auto}
+.land .t-head{padding:0 48px 0 52px}
+
+/* sheets, toast, splash, login */
+.phone .modal{align-items:flex-end;z-index:20}
+.phone .m-box{width:100%;max-width:520px;padding:20px 8px 12px;border:0;border-radius:18px 18px 0 0;background:#17203a}
+.phone .m-title{font-size:18px;margin:0 16px 10px}
+.phone #pick-rows,.phone #set-rows{max-height:62vh;overflow-y:auto}
+.phone .set-row,.phone .set-row.focus{min-height:50px;font-size:16px;margin:0;padding:6px 16px;border:0;border-radius:10px;background:none}
+.phone .set-row:active{background:rgba(255,255,255,.09)}
+.phone .set-row .s-val{margin-left:16px;text-align:right}
+.phone #toast{top:14px;right:auto;left:50%;transform:translateX(-50%);max-width:88vw;width:max-content;white-space:normal;text-align:center;font-size:15px;padding:10px 18px;border-radius:12px;background:#26304d}
+.phone #splash .sp-logo{font-size:44px}
+.phone #splash #sp-text{font-size:16px;padding:0 28px}
+.t-retry{display:none;margin-top:24px}
+.err .t-retry{display:flex}
+.phone .t-retry button+button{margin-left:12px;background:rgba(255,255,255,.14);color:#fff}
+.phone .jtvz-login{overflow-y:auto}
+.phone .jtvz-login-card{margin:auto;padding:28px 22px 20px}
+@media (prefers-reduced-motion:reduce){#t-deck,.t-cell .t-logo{transition:none}}

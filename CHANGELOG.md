@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+- Phone layout: on a phone, JioTVx now has a touch screen of its own, in portrait and fullscreen. TVs keep the remote layout.
+- Channel dial: drag the channel logos under the needle and let go to watch.
+- Channel list with what's on now, search by name or number, categories, and swipe up or down on the video to change channel.
+- The channel info bar on TV is much shorter: programme now and next share one line, buttons and guide another.
+- Fixed: the glow behind the logo at launch ended in a straight line, and the Send OTP button had a strip on each side.
+- The app icon now says JioTVx.
+
 ## 1.0.2
 - The app icon now has JTVx in it.
 

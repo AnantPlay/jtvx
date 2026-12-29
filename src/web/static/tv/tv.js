@@ -1,4 +1,4 @@
-/* JTVX TV interface. One full-screen page over the video; every remote key is handled here.
+/* JioTVx TV interface. One full-screen page over the video; every remote key is handled here.
  * The app around it plays the video (ExoPlayer) and is reached through window.JioTVzExo.
  */
 (function () {
@@ -15,6 +15,9 @@
     if (S.mode === 'bar') paintBar();
   };
   function absUrl(u) { return !u || /^https?:/i.test(u) ? u || '' : location.origin + u; }
+
+  // On a phone, touch.js draws the screen and this file only does the work behind it.
+  var PHONE = !!(window.JioTVzExo && window.JioTVzExo.isPhone && window.JioTVzExo.isPhone());
 
   /* ------------------------------------------------------------------ utils */
   var d = document;
@@ -44,6 +47,7 @@
 
   /* ------------------------------------------------------------- scaling */
   function fit() {
+    if (PHONE) { d.documentElement.style.fontSize = '10px'; return; }
     // Design canvas is 80rem x 45rem (16:9). Works for any WebView density.
     var px = Math.min(window.innerWidth / 80, window.innerHeight / 45);
     d.documentElement.style.fontSize = Math.max(6, px) + 'px';
@@ -254,7 +258,7 @@
 
   function showBanner(ch, expanded, sticky) {
     ch = ch || S.cur;
-    if (!ch) return;
+    if (!ch || PHONE) return;
     $('b-num').textContent = ch.numStr;
     var img = $('b-logo');
     if (ch.logo) {
@@ -396,7 +400,7 @@
     if (S.loggedIn === false) {
       S.playing = false;
       window.JioTVzExo.stop();
-      setStatus('err', 'Sign in to watch', 'Press OK, then Sign in');
+      setStatus('err', 'Sign in to watch', PHONE ? 'Tap here to sign in' : 'Press OK, then Sign in');
       return;
     }
     fetch('/api/stream/' + encodeURIComponent(ch.id) + '?q=' + encodeURIComponent(S.quality || 'auto'))
@@ -423,7 +427,7 @@
       setTimeout(function () { if (seq === S.tuneSeq) loadPlayer(S.cur, seq, true); }, 600);
     } else {
       var msg = S.cur.premium ? 'This channel may need an extra subscription' : 'Check your internet connection';
-      setStatus('err', 'Channel unavailable', msg + '  ·  ' + why);
+      setStatus('err', PHONE ? 'Channel unavailable. Tap to try again' : 'Channel unavailable', msg + '  ·  ' + why);
       showBanner(S.cur, false, true);
     }
   }
@@ -551,9 +555,10 @@
       });
     }, 250);
   }
-  function paintList() { paintCats(); paintRows(); }
+  function paintList() { if (PHONE) { window.JioTVTouch.list(); return; } paintCats(); paintRows(); }
 
   function openList() {
+    if (PHONE) { closeAll(); window.JioTVTouch.sync(); return; }
     if (!S.map) return;
     openPanel('list');
     buildCats();
@@ -633,6 +638,7 @@
   function armBar() { clearTimeout(S.bannerTimer); S.bannerTimer = setTimeout(function () { if (S.mode === 'bar') { closeAll(); hideBanner(); } }, 12000); }
   // Shown on every channel visit so the menu buttons (and the up/down guide) are always one glance away.
   function openBar(expanded) {
+    if (PHONE) { window.JioTVTouch.sync(); return; }
     if (!S.cur) { openList(); return; }
     entryHide();
     S.mode = 'bar'; B.fi = 0;
@@ -773,7 +779,7 @@
     ST.items.forEach(function (it, i) {
       var r = el('div', 'set-row' + (it.action ? ' action' : '') + (i === ST.fi ? ' focus' : ''));
       r.appendChild(el('span', '', it.label));
-      r.appendChild(el('span', 's-val', it.action ? it.val : (it.names[it.get()] || String(it.get()))));
+      r.appendChild(el('span', 's-val', it.action ? (PHONE ? '' : it.val) : (it.names[it.get()] || String(it.get()))));
       box.appendChild(r);
     });
   }
@@ -808,7 +814,7 @@
     closeAll(); hideBanner(); entryHide();
     S.tuneSeq++; S.playing = false;
     window.JioTVzExo.stop();
-    setStatus('err', 'Sleep timer', 'Press any key to resume watching');
+    setStatus('err', 'Sleep timer', PHONE ? 'Tap to resume watching' : 'Press any key to resume watching');
     $('status').classList.remove('hidden');
   }
   function wake(silent) {
@@ -944,12 +950,13 @@
 
   function onKey(e) {
     var key = normKey(e);
+    if (PHONE && S.mode === 'watch' && e.target.tagName === 'INPUT') return;   // typing in the search box
     if (e.repeat && key === 'Enter') { e.preventDefault(); e.stopPropagation(); return; }   // holding OK must not click through menus
     if (handleKey(key, e)) { e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation(); }
   }
   window.addEventListener('keydown', onKey, true);
   // Touch / mouse fallback (phones, emulators): tap = channel list
-  d.addEventListener('click', function (e) { if (S.mode === 'watch' && !S.asleep && S.map) { openBar(); } });
+  d.addEventListener('click', function (e) { if (!PHONE && S.mode === 'watch' && !S.asleep && S.map) { openBar(); } });
 
   /* ------------------------------------------------------------------ boot */
   function splashText(t, err) {
@@ -1002,7 +1009,7 @@
       var cached = readCache();
       if (cached) { startWith(cached, overrides); toast('Offline list in use — some channels may not play', 4000); return; }
             S.mode = 'boot';
-      splashText('Couldn’t load channels.\nCheck internet and that you are logged in.\n\nOK — Try again      ▶ — Sign in', true);
+      splashText('Couldn’t load channels.\nCheck internet and that you are logged in.' + (PHONE ? '' : '\n\nOK — Try again      ▶ — Sign in'), true);
       $('sp-text').style.whiteSpace = 'pre-line';
     });
   }
@@ -1118,10 +1125,11 @@
             S.map = buildMap(raw, overrides);
             S.mode = 'watch';
             openList();
-            setStatus('err', 'Login to play', 'Press OK, then Sign in'); toast('Browse mode — Login to play', 2800);
+            setStatus('err', 'Login to play', PHONE ? 'Tap here to sign in' : 'Press OK, then Sign in'); toast('Browse mode — Login to play', 2800);
           } else {
             S.mode = 'watch';
             toast('Login to load & play channels', 3200);
+            if (PHONE) window.JioTVTouch.sync();
           }
         });
       });
@@ -1139,7 +1147,7 @@
       if (key === 'ArrowUp') { JL.fi = (JL.fi + list.length - 1) % list.length; jlPaint(); return true; }
       if (key === 'Enter') {
         if (cur.type === 'btn') { cur.act(); return true; }
-        if (cur.type === 'input') { JL.fi = 1; jlPaint(); return true; }
+        if (cur.type === 'input') { if (PHONE) { list[1].act(); return true; } JL.fi = 1; jlPaint(); return true; }
       }
       if (key === 'Back' || key === 'Escape') { if (JL.step === 'otp') toNumStep(); else cancelLogin(); return true; }
       if (key === 'Backspace' && cur && cur.type === 'input') {
@@ -1210,7 +1218,7 @@
   }
   function detectAudioTracks() {
     return S.exoTracks.map(function (t, i, all) {
-      return { label: trackName(t, i, all), active: t.active, off: t.supported ? '' : 'Not supported by this TV', select: function () {
+      return { label: trackName(t, i, all), active: t.active, off: t.supported ? '' : 'Not supported by this device', select: function () {
         var m = lsJSON(K.audio, {}); m[S.cur.id] = { lang: t.lang, label: t.label, idx: i }; lsSet(K.audio, JSON.stringify(m));
         S.audioFixed = true; window.JioTVzExo.setAudioTrack(t.id);
       } };
@@ -1226,4 +1234,6 @@
 
   // Debug / test hooks
   window.JioTVTV = { S: S, buildMap: buildMap, handleKey: handleKey, tune: tune };
+  if (PHONE) window.JioTVCore = { S: S, L: L, PK: PK, ST: ST, LANG: LANG, CAT: CAT, tune: tune, toggleFav: toggleFav, getEPG: getEPG, nowNext: nowNext, hm: hm,
+    tintTile: tintTile, buildCats: buildCats, filterItems: filterItems, openAudio: openAudio, openSettings: openSettings };
 })();

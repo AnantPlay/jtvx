@@ -6,10 +6,15 @@ import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInstaller;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.media.audiofx.LoudnessEnhancer;
 import android.net.Uri;
 import android.os.Build;
@@ -17,11 +22,17 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.text.SpannableString;
+import android.text.style.ForegroundColorSpan;
+import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
+import android.view.OrientationEventListener;
 import android.view.SurfaceView;
 import android.view.View;
+import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -32,6 +43,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.media3.common.AudioAttributes;
@@ -74,16 +87,18 @@ import java.util.Map;
 public class MainActivity extends Activity {
     static final int PORT = 45301;   // JioTVz uses 45299: both apps can be installed and running
     static final String BASE = "http://127.0.0.1:" + PORT;
-    static final String HOME = BASE + "/static/tv/index.html?v=68";
+    static final String HOME = BASE + "/static/tv/index.html?v=69";
 
     final Handler main = new Handler(Looper.getMainLooper());
     FrameLayout root;
     SurfaceView surface;
     WebView web;
-    ImageView splash;
+    View splash;
     ExoPlayer player;
     volatile Process server;
     volatile boolean destroyed;
+    volatile boolean phone, portrait;   // read by the page's thread too
+    OrientationEventListener turned;
 
     MediaItem item;
     String resize = "fit";
@@ -94,6 +109,8 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        phone = isPhone();
+        setRequestedOrientation(phone ? ActivityInfo.SCREEN_ORIENTATION_FULL_USER : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         surface = new SurfaceView(this);
@@ -121,18 +138,77 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "JioTVzExo");
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
 
-        splash = new ImageView(this);
-        splash.setImageResource(R.drawable.banner);
-        splash.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        splash.setBackgroundColor(0xFF070B16);
+        splash = makeSplash();
         root.addView(splash, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
+        setUpScreen(getResources().getConfiguration());
         web.requestFocus();
         main.postDelayed(this::hideSplash, 12000);
 
         initPlayer();
         new Thread(this::runServer, "server").start();
         new Thread(this::checkUpdate, "update-check").start();
+    }
+
+    // ---- phone or TV, portrait or fullscreen
+
+    /** Cheap TV boxes don't always say they are a TV, so a phone also needs a real touchscreen. */
+    boolean isPhone() {
+        Configuration c = getResources().getConfiguration();
+        return !getPreferences(MODE_PRIVATE).getBoolean("tv", false)
+            && (c.uiMode & Configuration.UI_MODE_TYPE_MASK) != Configuration.UI_MODE_TYPE_TELEVISION
+            && !getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+            && getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
+            && c.touchscreen == Configuration.TOUCHSCREEN_FINGER;
+    }
+
+    /** A box that claims a touchscreen but is used with a remote: keep the TV layout from now on. */
+    void becomeTv() {
+        phone = false;
+        getPreferences(MODE_PRIVATE).edit().putBoolean("tv", true).apply();
+        recreate();
+    }
+
+    @Override public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        setUpScreen(c);
+        js("window.onOrient && window.onOrient(" + portrait + ")");
+    }
+
+    /** Portrait shows the system bars and leaves room for the keyboard; everything else is fullscreen. */
+    @SuppressWarnings("deprecation")
+    void setUpScreen(Configuration c) {
+        portrait = phone && c.orientation == Configuration.ORIENTATION_PORTRAIT;
+        if (!phone) return;
+        Window w = getWindow();
+        w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        w.setStatusBarColor(Color.BLACK);
+        w.setNavigationBarColor(0xFF0B1224);
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams p = w.getAttributes();
+            p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            w.setAttributes(p);
+        }
+        if (portrait) w.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN); else w.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        w.getDecorView().setSystemUiVisibility(portrait ? 0 : View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+
+    /** The fullscreen button turns the picture at once; when the user then holds the phone that way, the sensor takes over again. */
+    void turn(boolean landscape) {
+        setRequestedOrientation(landscape ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        if (turned != null) turned.disable();
+        if (Settings.System.getInt(getContentResolver(), Settings.System.ACCELEROMETER_ROTATION, 0) != 1) return;   // rotation is locked by the user
+        turned = new OrientationEventListener(this) {
+            @Override public void onOrientationChanged(int deg) {
+                if (deg < 0) return;
+                int off = deg % 180;   // 0 or 180 is upright, 90 is on its side
+                if (landscape ? off < 60 || off > 120 : off > 30 && off < 150) return;
+                disable();
+                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_USER);
+            }
+        };
+        turned.enable();
     }
 
     // ---- in-app updater: notice a newer GitHub release and install it
@@ -256,6 +332,32 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** The logo over one glow that fills the screen, whatever its shape. */
+    View makeSplash() {
+        DisplayMetrics m = getResources().getDisplayMetrics();
+        GradientDrawable glow = new GradientDrawable();
+        glow.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        glow.setColors(new int[] {0xFF14224A, 0xFF070B16});
+        glow.setGradientRadius(Math.max(m.widthPixels, m.heightPixels) * 0.5f);
+        SpannableString name = new SpannableString("JioTVx");
+        name.setSpan(new ForegroundColorSpan(0xFFFF6A2B), 5, 6, 0);
+        TextView text = new TextView(this);
+        text.setText(name);
+        text.setTextColor(Color.WHITE);
+        text.setTextSize(44);
+        text.setTypeface(Typeface.DEFAULT_BOLD);
+        text.setGravity(Gravity.CENTER);
+        ImageView tv = new ImageView(this);
+        tv.setImageResource(R.drawable.splash_tv);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackground(glow);
+        box.addView(tv, new LinearLayout.LayoutParams(-2, -2));
+        box.addView(text, new LinearLayout.LayoutParams(-2, -2));
+        return box;
+    }
+
     void hideSplash() {
         if (splash == null) return;
         root.removeView(splash);
@@ -282,7 +384,7 @@ public class MainActivity extends Activity {
                 Thread.sleep(500);
             }
         } catch (Exception e) { Log.e("JTVX", "server did not start", e); }
-        main.post(() -> { if (!destroyed) Toast.makeText(this, "JTVX could not start its server. Restart the TV and try again.", Toast.LENGTH_LONG).show(); });
+        main.post(() -> { if (!destroyed) Toast.makeText(this, "JioTVx could not start its server. Restart the device and try again.", Toast.LENGTH_LONG).show(); });
     }
 
     boolean startServer(String key, String proof) throws Exception {
@@ -405,13 +507,16 @@ public class MainActivity extends Activity {
     void applyResize() {
         if (player == null) return;
         VideoSize v = player.getVideoSize();
-        int w = root.getWidth(), h = root.getHeight(), sw = -1, sh = -1;
+        // On a phone in portrait the video sits in a 16:9 box at the top; touch.css leaves the same space.
+        int w = root.getWidth(), h = portrait ? w * 9 / 16 : root.getHeight(), sw = -1, sh = portrait ? h : -1;
         if (resize.equals("fit") && v.width > 0 && v.height > 0 && w > 0 && h > 0) {
             float ratio = v.width * v.pixelWidthHeightRatio / v.height;
             if (Math.abs(ratio * h / w - 1) > 0.01f) { if (ratio * h > w) sh = Math.round(w / ratio); else sw = Math.round(h * ratio); }
         }
         player.setVideoScalingMode(resize.equals("zoom") ? C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING : C.VIDEO_SCALING_MODE_SCALE_TO_FIT);
-        surface.setLayoutParams(new FrameLayout.LayoutParams(sw, sh, Gravity.CENTER));
+        FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(sw, sh, portrait ? Gravity.TOP | Gravity.CENTER_HORIZONTAL : Gravity.CENTER);
+        if (portrait) at.topMargin = (h - sh) / 2;
+        surface.setLayoutParams(at);
     }
 
     void applyBoost() {
@@ -427,6 +532,10 @@ public class MainActivity extends Activity {
     /** Called by tv.js. */
     class Bridge {
         @JavascriptInterface public boolean isAvailable() { return true; }
+        @JavascriptInterface public boolean isPhone() { return phone; }
+        @JavascriptInterface public boolean isPortrait() { return portrait; }
+        @JavascriptInterface public void setFullscreen(boolean on) { main.post(() -> { if (!destroyed && phone) turn(on); }); }
+        @JavascriptInterface public void tick() { main.post(() -> { if (!destroyed) web.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); }); }
 
         @JavascriptInterface public void play(String url, String license, String langs) {
             main.post(() -> {
@@ -478,6 +587,11 @@ public class MainActivity extends Activity {
             if (e.getAction() == KeyEvent.ACTION_UP) back();
             return true;
         }
+        // Only a remote has an OK button. Keys sent by an on-screen keyboard have no device.
+        if (phone && e.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER && e.getDeviceId() > 0) {
+            if (e.getAction() == KeyEvent.ACTION_UP) becomeTv();
+            return true;
+        }
         return web.dispatchKeyEvent(e) || super.dispatchKeyEvent(e);
     }
 
@@ -507,6 +621,7 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy() {
         destroyed = true;
         main.removeCallbacksAndMessages(null);
+        if (turned != null) turned.disable();
         if (enhancer != null) enhancer.release();
         player.release();
         if (server != null) server.destroy();

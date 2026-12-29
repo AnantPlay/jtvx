@@ -1,6 +1,6 @@
 # JioTVx
 
-A TV-first Android build of **JioTV Go**: a transparent WebView interface over a native **Media3 ExoPlayer**, driving a bundled JioTV Go server. Reworked UI, native DRM, and a hardened local server.
+An Android TV and phone build of **JioTV Go**: a transparent WebView interface over a native **Media3 ExoPlayer**, driving a bundled JioTV Go server. Reworked UI, native DRM, and a hardened local server.
 
 Built on [developernextdoor/jiotvz_exo](https://github.com/developernextdoor/jiotvz_exo), which is itself a fork of [JioTV Go](https://github.com/jiotv-go/jiotv_go). Thanks to both.
 
@@ -8,7 +8,7 @@ Built on [developernextdoor/jiotvz_exo](https://github.com/developernextdoor/jio
 
 ## Download
 
-Grab the latest `JioTVx-TV.apk` from [Releases](../../releases/latest) and side-load it (`adb install JioTVx-TV.apk`, or a TV file manager / Downloader). Android 6 (minSdk 23) or newer. On the TV, you can enter code **3595871** in the Downloader app.
+Grab the latest `JioTVx-TV.apk` from [Releases](../../releases/latest) and side-load it (`adb install JioTVx-TV.apk`, or a TV file manager / Downloader). Phones use the same file. Android 6 (minSdk 23) or newer. On the TV, you can enter code **3595871** in the Downloader app.
 
 ## What's improved over the fork
 
@@ -17,6 +17,11 @@ Grab the latest `JioTVx-TV.apk` from [Releases](../../releases/latest) and side-
 - Star button per channel and an on-screen audio picker.
 - Menu bar on every channel visit (Channels, Favourite, Audio, Go to number, Settings) with a ▲▼ / ◀▶ / OK guide.
 - Adaptive logo tiles — a dark tile behind white logos, a light one behind dark logos, so no logo disappears.
+
+**Phone layout**
+- The same APK shows a touch layout on phones: video on top, channel list with what's on now, search and categories.
+- Channel dial: drag the logos under the needle and let go to watch. Swiping up or down on the video changes channel too.
+- Turn the phone, or tap the fullscreen button, for fullscreen video with the same controls.
 
 **Audio**
 - Plays the channel's own language automatically.
@@ -40,10 +45,6 @@ Grab the latest `JioTVx-TV.apk` from [Releases](../../releases/latest) and side-
 
 **Packaging**
 - Own package `me.champdev.jtvx`, ~11 MB (arm64-v8a + armeabi-v7a), Gradle-less build, tag-triggered releases.
-
-## Roadmap
-
-- A mobile / touch (portrait) layout — the UI is currently TV/landscape only.
 
 ## Build
 

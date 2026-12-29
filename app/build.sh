@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds JTVX-v<version>.apk with plain SDK tools (no Gradle).
+# Builds JioTVx-v<version>.apk with plain SDK tools (no Gradle).
 # Needs: Android SDK (platform 34 + build-tools), JDK 17+, Go. Signing: JTVX_KEYS points at a folder with jtvx-release.jks + jtvx-release.pass.
 # Env: VERSION_NAME, VERSION_CODE, ABIS, DEBUG=1 (web inspection on, for the emulator).
 set -e
